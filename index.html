@@ -1,1 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Ular - By Firzz</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif;}
+        body {
+            width: 100%; min-height: 100vh;
+            background: url('https://i.ibb.co/cKRMDmsL/IMG-20260517-110858.jpg') center/cover no-repeat;
+            display: flex; flex-direction: column; align-items: center; padding: 20px; position: relative;
+        }
+        body::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); z-index: 1;
+        }
+        h1 {position: relative; z-index: 2; color: #fff; font-size: 2.5rem; margin-bottom: 10px;}
+        .wadah-skor {
+            position: relative; z-index: 2; background: #333; color: #fff; padding: 8px 20px;
+            border-radius: 10px; font-size: 1.3rem; margin-bottom: 15px;
+        }
+        .wadah-level {position: relative; z-index: 2; display: flex; gap: 10px; margin-bottom: 20px;}
+        .tombol-level {
+            padding: 6px 15px; background: linear-gradient(180deg, #fff, #ccc); border: none;
+            border-radius: 8px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 3px 0 #888; transition: 0.1s;
+        }
+        .tombol-level.aktif {background: linear-gradient(180deg, #ccc, #aaa); transform: translateY(3px); box-shadow: 0 0 0 #888;}
+        #papanGame {
+            position: relative; z-index: 2; border: 3px solid #fff; border-radius: 10px;
+            background: rgba(0,0,0,0.6); width: 400px; height: 400px;
+        }
+        #tombolMulai {
+            position: relative; z-index: 2; margin: 20px 0; padding: 10px 30px;
+            background: linear-gradient(180deg, #fff, #ccc); border: none; border-radius: 8px;
+            font-weight: bold; font-size: 1.1rem; cursor: pointer; box-shadow: 0 3px 0 #888;
+        }
+        #tombolMulai:disabled {opacity: 0.5; cursor: not-allowed;}
+        #tombolMulai:active:not(:disabled) {transform: translateY(3px); box-shadow: 0 0 0 #888;}
+        .wadah-kontrol {
+            position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 80px);
+            grid-template-rows: repeat(3, 80px); gap: 5px; justify-content: center;
+        }
+        .tombol-arah {
+            width: 80px; height: 80px; font-size: 2rem; font-weight: bold;
+            background: linear-gradient(180deg, #fff, #ccc); border: none; border-radius: 12px;
+            cursor: pointer; box-shadow: 0 4px 0 #888; transition: 0.1s;
+        }
+        .tombol-arah:active {transform: translateY(4px); box-shadow: 0 0 0 #888;}
+        .kosong {background: transparent; box-shadow: none; cursor: default;}
+        .kosong:active {transform: none;}
+        #layarGameOver {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9); border: 2px solid #f44; color: #fff;
+            padding: 30px; border-radius: 10px; text-align: center; z-index: 10; display: none;
+        }
+        #layarGameOver button {
+            margin-top: 10px; padding: 8px 20px; background: #fff; border: none;
+            border-radius: 5px; font-weight: bold; cursor: pointer;
+        }
+        @media (max-width: 420px) {
+            #papanGame {width: 95%; height: 350px;}
+            .wadah-kontrol {grid-template-columns: repeat(3, 70px); grid-template-rows: repeat(3, 70px);}
+            .tombol-arah {width: 70px; height: 70px;}
+        }
+    </style>
+</head>
+<body>
+
+    <h1>GAME ULAR</h1>
+    <div class="wadah-skor">Skor: <span id="nilaiSkor">0</span></div>
+
+    <div class="wadah-level">
+        <button class="tombol-level" id="lvl1" onclick="pilihLevel(160)">MUDAH</button>
+        <button class="tombol-level" id="lvl2" onclick="pilihLevel(120)">SEDANG</button>
+        <button class="tombol-level" id="lvl3" onclick="pilihLevel(80)">SULIT</button>
+    </div>
+
+    <canvas id="papanGame" width="400" height="400"></canvas>
+
+    <div id="layarGameOver">
+        <h2>GAME OVER</h2>
+        <p>Skor Kamu: <span id="skorAkhir">0</span></p>
+        <button onclick="mulaiUlang()">MAIN LAGI</button>
+    </div>
+
+    <button id="tombolMulai" onclick="mulaiGame()" disabled>MULAI PERMAINAN</button>
+
+    <div class="wadah-kontrol">
+        <div class="kosong"></div>
+        <button class="tombol-arah" onclick="ubahArah('ATAS')">↑</button>
+        <div class="kosong"></div>
+        <button class="tombol-arah" onclick="ubahArah('KIRI')">←</button>
+        <div class="kosong"></div>
+        <button class="tombol-arah" onclick="ubahArah('KANAN')">→</button>
+        <div class="kosong"></div>
+        <button class="tombol-arah" onclick="ubahArah('BAWAH')">↓</button>
+        <div class="kosong"></div>
+    </div>
+
+    <script>
+        const kanvas = document.getElementById("papanGame");
+        const ctx = kanvas.getContext("2d");
+        const ukuran = 20;
+
+        let ular = [{x: 10, y: 10}];
+        let arah = "KANAN";
+        let makanan = buatMakanan();
+        let skor = 0;
+        let jalan;
+        let sedangJalan = false;
+        let kecepatan = 120;
+
+        // GAMBAR KOTAK
+        function gambarKotak(x, y, warna) {
+            ctx.fillStyle = warna;
+            ctx.fillRect(x*ukuran+1, y*ukuran+1, ukuran-2, ukuran-2);
+            ctx.strokeStyle = "#fff";
+            ctx.strokeRect(x*ukuran+1, y*ukuran+1, ukuran-2, ukuran-2);
+        }
+
+        // GAMBAR SEMUA
+        function gambarSemua() {
+            ctx.clearRect(0,0,kanvas.width,kanvas.height);
+            ular.forEach(bagian => gambarKotak(bagian.x, bagian.y, "#0f0"));
+            gambarKotak(makanan.x, makanan.y, "#f00");
+        }
+
+        // GERAK
+        function gerak() {
+            let kepala = {...ular[0]};
+            if(arah === "ATAS") kepala.y--;
+            if(arah === "BAWAH") kepala.y++;
+            if(arah === "KIRI") kepala.x--;
+            if(arah === "KANAN") kepala.x++;
+
+            // TABRAK TEMBOK
+            if(kepala.x <0 || kepala.x >= kanvas.width/ukuran || kepala.y <0 || kepala.y >= kanvas.height/ukuran) return gameSelesai();
+            // TABRAK BADAN
+            if(ular.some(b => b.x === kepala.x && b.y === kepala.y)) return gameSelesai();
+
+            ular.unshift(kepala);
+
+            // MAKAN
+            if(kepala.x === makanan.x && kepala.y === makanan.y) {
+                skor++;
+                document.getElementById("nilaiSkor").innerText = skor;
+                makanan = buatMakanan();
+                if(jalan) clearInterval(jalan);
+                jalan = setInterval(gerak, kecepatan - (skor * 2));
+            } else {
+                ular.pop();
+            }
+
+            gambarSemua();
+        }
+
+        // BUAT MAKANAN
+        function buatMakanan() {
+            let pos;
+            while(pos == null || ular.some(b => b.x === pos.x && b.y === pos.y)) {
+                pos = {
+                    x: Math.floor(Math.random() * (kanvas.width/ukuran -2)) +1,
+                    y: Math.floor(Math.random() * (kanvas.height/ukuran -2)) +1
+                };
+            }
+            return pos;
+        }
+
+        // GAME SELESAI
+        function gameSelesai() {
+            clearInterval(jalan);
+            sedangJalan = false;
+            document.getElementById("skorAkhir").innerText = skor;
+            document.getElementById("layarGameOver").style.display = "block";
+        }
+
+        // PILIH LEVEL
+        function pilihLevel(ms) {
+            kecepatan = ms;
+            document.getElementById("tombolMulai").disabled = false;
+            document.querySelectorAll(".tombol-level").forEach(b => b.classList.remove("aktif"));
+            event.target.classList.add("aktif");
+        }
+
+        // MULAI GAME
+        function mulaiGame() {
+            if(sedangJalan) return;
+            sedangJalan = true;
+            gambarSemua();
+            jalan = setInterval(gerak, kecepatan);
+        }
+
+        // MULAI ULANG
+        function mulaiUlang() {
+            clearInterval(jalan);
+            ular = [{x:10, y:10}];
+            arah = "KANAN";
+            skor = 0;
+            document.getElementById("nilaiSkor").innerText = skor;
+            makanan = buatMakanan();
+            sedangJalan = false;
+            document.getElementById("layarGameOver").style.display = "none";
+            gambarSemua();
+        }
+
+        // UBAH ARAH
+        function ubahArah(baru) {
+            if(baru === "ATAS" && arah !== "BAWAH") arah = "ATAS";
+            else if(baru === "BAWAH" && arah !== "ATAS") arah = "BAWAH";
+            else if(baru === "KIRI" && arah !== "KANAN") arah = "KIRI";
+            else if(baru === "KANAN" && arah !== "KIRI") arah = "KANAN";
+        }
+
+        // KONTROL KEYBOARD
+        document.addEventListener("keydown", e => {
+            if(e.key === "ArrowUp") ubahArah("ATAS");
+            if(e.key === "ArrowDown") ubahArah("BAWAH");
+            if(e.key === "ArrowLeft") ubahArah("KIRI");
+            if(e.key === "ArrowRight") ubahArah("KANAN");
+        });
+
+    </script>
+</body>
+  </html>
 
